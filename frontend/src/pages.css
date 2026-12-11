@@ -7,6 +7,47 @@
   background: var(--card);
 }
 
+.filtros-transacoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.65rem;
+  width: min(100%, 760px);
+}
+
+.filtros-transacoes .form-input {
+  height: 42px;
+  border-radius: var(--radius-sm);
+}
+
+.filtros-transacoes input[type="number"]::-webkit-inner-spin-button,
+.filtros-transacoes input[type="number"]::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+.filtros-transacoes input[type="number"] {
+  appearance: textfield;
+}
+
+.filtro-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  padding-top: 1rem;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
 table {
   width: 100%;
   border-collapse: separate;

@@ -16,6 +16,8 @@ export interface Saldo {
 
 export interface SimulacaoResultado {
   valorInvestido: number;
+  aporteMensal: number;
+  totalAportado: number;
   meses: number;
   taxaSelic: number;
   rendimentoMensal: { mes: number; valor: number }[];
@@ -82,11 +84,13 @@ export async function pesquisarCategoria(
 
 export async function simularInvestimento(
   valor: number,
-  meses: number
+  meses: number,
+  aporteMensal = 0,
+  taxaMensal = 1.4
 ): Promise<SimulacaoResultado> {
   return request<SimulacaoResultado>("/investimento/simular", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ valor, meses }),
+    body: JSON.stringify({ valor, meses, aporteMensal, taxaMensal }),
   });
 }

@@ -27,6 +27,13 @@ export default function Transacoes() {
   const [valor, setValor] = useState("");
   const [categoria, setCategoria] = useState("");
   const [filtro, setFiltro] = useState("");
+  const [filtroTipo, setFiltroTipo] = useState<"Todos" | "Renda" | "Gasto">("Todos");
+  const [dataInicial, setDataInicial] = useState("");
+  const [dataFinal, setDataFinal] = useState("");
+  const [valorMinimo, setValorMinimo] = useState("");
+  const [valorMaximo, setValorMaximo] = useState("");
+  const [pagina, setPagina] = useState(1);
+  const itensPorPagina = 10;
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [editandoId, setEditandoId] = useState<number | null>(null);
@@ -35,19 +42,34 @@ export default function Transacoes() {
   const [editCategoria, setEditCategoria] = useState("");
   const { recarregar } = useSaldo();
 
+  async function atualizarTransacoes() {
+    setTransacoes(await listarTransacoes());
+  }
+
   useEffect(() => {
-    listarTransacoes().then(setTransacoes);
+    atualizarTransacoes();
   }, []);
 
   const filtradas = useMemo(() => {
     const termo = filtro.trim().toLowerCase();
-    if (!termo) return transacoes;
     return transacoes.filter(
       (t) =>
-        t.categoria.toLowerCase().includes(termo) ||
-        t.tipo.toLowerCase().includes(termo)
+        (!termo || t.categoria.toLowerCase().includes(termo) || t.tipo.toLowerCase().includes(termo)) &&
+        (filtroTipo === "Todos" || t.tipo === filtroTipo) &&
+        (!dataInicial || t.data.split("/").reverse().join("-") >= dataInicial) &&
+        (!dataFinal || t.data.split("/").reverse().join("-") <= dataFinal) &&
+        (!valorMinimo || t.valor >= Number(valorMinimo)) &&
+        (!valorMaximo || t.valor <= Number(valorMaximo))
     );
-  }, [transacoes, filtro]);
+  }, [transacoes, filtro, filtroTipo, dataInicial, dataFinal, valorMinimo, valorMaximo]);
+
+  const totalPaginas = Math.max(1, Math.ceil(filtradas.length / itensPorPagina));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const paginadas = filtradas.slice((paginaAtual - 1) * itensPorPagina, paginaAtual * itensPorPagina);
+
+  useEffect(() => {
+    setPagina(1);
+  }, [filtro, filtroTipo, dataInicial, dataFinal, valorMinimo, valorMaximo]);
 
   const totais = useMemo(() => {
     const rendas = filtradas
@@ -79,7 +101,7 @@ export default function Transacoes() {
       });
       setValor("");
       setCategoria("");
-      setTransacoes(await listarTransacoes());
+      await atualizarTransacoes();
       await recarregar();
     } catch (erro) {
       setMensagem({
@@ -95,7 +117,7 @@ export default function Transacoes() {
     if (!confirm("Deseja excluir esta transação?")) return;
     try {
       await deletarTransacao(id);
-      setTransacoes((atuais) => atuais.filter((t) => t.id !== id));
+      await atualizarTransacoes();
       await recarregar();
       setMensagem({ texto: "Transação excluída.", tipo: "sucesso" });
     } catch (erro) {
@@ -260,15 +282,24 @@ export default function Transacoes() {
               {filtro.trim() && " (filtrado)"}
             </p>
           </div>
-          <div style={{ minWidth: "280px" }}>
-            <input
+          <div className="filtros-transacoes">
+            <label className="filtro-campo">Categoria<input
               className="form-input"
               type="search"
-              placeholder="Buscar por categoria ou tipo..."
+              placeholder="Buscar categoria..."
               value={filtro}
               onChange={(e) => setFiltro(e.target.value)}
-              aria-label="Buscar transações"
-            />
+              aria-label="Buscar por categoria"
+            /></label>
+            <label className="filtro-campo">Tipo<select className="form-input" value={filtroTipo} onChange={(e) => setFiltroTipo(e.target.value as typeof filtroTipo)} aria-label="Filtrar por tipo">
+              <option value="Todos">Todos os tipos</option>
+              <option value="Renda">Rendas</option>
+              <option value="Gasto">Gastos</option>
+            </select></label>
+            <label className="filtro-campo">De<input className="form-input" type="date" value={dataInicial} onChange={(e) => setDataInicial(e.target.value)} /></label>
+            <label className="filtro-campo">Até<input className="form-input" type="date" value={dataFinal} onChange={(e) => setDataFinal(e.target.value)} /></label>
+            <label className="filtro-campo">Valor mínimo<input className="form-input" type="number" inputMode="decimal" min="0" step="0.01" value={valorMinimo} onChange={(e) => setValorMinimo(e.target.value)} placeholder="0,00" /></label>
+            <label className="filtro-campo">Valor máximo<input className="form-input" type="number" inputMode="decimal" min="0" step="0.01" value={valorMaximo} onChange={(e) => setValorMaximo(e.target.value)} placeholder="0,00" /></label>
           </div>
         </div>
 
@@ -390,7 +421,7 @@ export default function Transacoes() {
                 </tr>
               </thead>
               <tbody>
-                {filtradas.map((t) => (
+                {paginadas.map((t) => (
                   <tr key={t.id}>
                     <td className="cell-id col-id">#{t.id}</td>
                     <td>
@@ -461,6 +492,13 @@ export default function Transacoes() {
               </tfoot>
             </table>
           </div>
+        )}
+        {filtradas.length > itensPorPagina && (
+          <nav className="paginacao" aria-label="Paginação do histórico">
+            <button className="btn btn-ghost" onClick={() => setPagina((p) => Math.max(1, p - 1))} disabled={paginaAtual === 1}>Anterior</button>
+            <span>Página {paginaAtual} de {totalPaginas}</span>
+            <button className="btn btn-ghost" onClick={() => setPagina((p) => Math.min(totalPaginas, p + 1))} disabled={paginaAtual === totalPaginas}>Próxima</button>
+          </nav>
         )}
       </section>
     </>

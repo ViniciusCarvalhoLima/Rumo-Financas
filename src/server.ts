@@ -145,11 +145,13 @@ app.get("/api/saldo", (_req, res) => {
 // Body: { valor: number, meses: number }
 app.post("/api/investimento/simular", (req, res) => {
   try {
-    const { valor, meses } = req.body;
+    const { valor, meses, aporteMensal, taxaMensal } = req.body;
     const valorNumerico = Number(valor);
     const mesesNumerico = Number(meses);
 
-    const resultado = simularInvestimento(valorNumerico, mesesNumerico);
+    const aporteMensalNumerico = aporteMensal === undefined ? 0 : Number(aporteMensal);
+    const taxaMensalNumerica = taxaMensal === undefined ? 1.4 : Number(taxaMensal);
+    const resultado = simularInvestimento(valorNumerico, mesesNumerico, aporteMensalNumerico, taxaMensalNumerica);
     res.json(resultado);
   } catch (erro) {
     res.status(400).json({ erro: (erro as Error).message });

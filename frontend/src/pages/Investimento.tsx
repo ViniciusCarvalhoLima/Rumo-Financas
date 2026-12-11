@@ -9,6 +9,8 @@ import {
 
 export default function Investimento() {
   const [valor, setValor] = useState("");
+  const [aporteMensal, setAporteMensal] = useState("0");
+  const [taxaMensal, setTaxaMensal] = useState("1,4");
   const [meses, setMeses] = useState("12");
   const [resultado, setResultado] = useState<SimulacaoResultado | null>(null);
   const [carregando, setCarregando] = useState(false);
@@ -19,10 +21,20 @@ export default function Investimento() {
     setErro("");
 
     const valorNum = Number(valor);
+    const aporteMensalNum = Number(aporteMensal);
+    const taxaMensalNum = Number(taxaMensal.replace(",", "."));
     const mesesNum = Number(meses);
 
     if (!valor || Number.isNaN(valorNum) || valorNum <= 0) {
       setErro("Informe um valor válido para investir.");
+      return;
+    }
+    if (!Number.isFinite(aporteMensalNum) || aporteMensalNum < 0) {
+      setErro("Informe um aporte mensal igual ou maior que zero.");
+      return;
+    }
+    if (!taxaMensal.trim() || !Number.isFinite(taxaMensalNum) || taxaMensalNum < 0) {
+      setErro("Informe uma taxa mensal igual ou maior que zero.");
       return;
     }
     if (!mesesNum || Number.isNaN(mesesNum) || mesesNum < 1 || mesesNum > 120) {
@@ -32,7 +44,7 @@ export default function Investimento() {
 
     setCarregando(true);
     try {
-      const res = await simularInvestimento(valorNum, mesesNum);
+      const res = await simularInvestimento(valorNum, mesesNum, aporteMensalNum, taxaMensalNum);
       setResultado(res);
     } catch (err) {
       setErro(err instanceof Error ? err.message : "Erro ao simular");
@@ -42,7 +54,7 @@ export default function Investimento() {
   }
 
   const valorFinal = resultado?.rendimentoMensal.at(-1)?.valor ?? 0;
-  const rendimento = resultado ? valorFinal - resultado.valorInvestido : 0;
+  const rendimento = resultado ? valorFinal - resultado.totalAportado : 0;
 
   return (
     <>
@@ -76,7 +88,7 @@ export default function Investimento() {
           <div className="form-grid">
             <div className="form-group">
               <label className="form-label" htmlFor="campo-valor-investir">
-                Valor a investir
+                Aporte inicial
               </label>
               <input
                 id="campo-valor-investir"
@@ -88,6 +100,22 @@ export default function Investimento() {
                 onChange={(e) => setValor(e.target.value.replace(",", "."))}
               />
               <span className="form-hint">Use vírgula ou ponto para os decimais.</span>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="campo-aporte-mensal">
+                Aporte mensal
+              </label>
+              <input
+                id="campo-aporte-mensal"
+                className="form-input"
+                type="text"
+                inputMode="decimal"
+                placeholder="0,00"
+                value={aporteMensal}
+                onChange={(e) => setAporteMensal(e.target.value.replace(",", "."))}
+              />
+              <span className="form-hint">Adicionado ao fim de cada mês; começa a render no mês seguinte.</span>
             </div>
 
             <div className="form-group">
@@ -105,6 +133,22 @@ export default function Investimento() {
                 max="120"
               />
               <span className="form-hint">Máximo de 120 meses (10 anos).</span>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" htmlFor="campo-taxa-mensal">
+                Taxa mensal (%)
+              </label>
+              <input
+                id="campo-taxa-mensal"
+                className="form-input"
+                type="text"
+                inputMode="decimal"
+                placeholder="1,4"
+                value={taxaMensal}
+                onChange={(e) => setTaxaMensal(e.target.value)}
+              />
+              <span className="form-hint">Taxa usada em cada mês; padrão de 1,4%.</span>
             </div>
           </div>
 
@@ -128,11 +172,11 @@ export default function Investimento() {
 
           <div className="result-summary">
             <div className="result-item">
-              <span>Valor investido</span>
-              <strong>{formatarMoeda(resultado.valorInvestido)}</strong>
+              <span>Total aportado</span>
+              <strong>{formatarMoeda(resultado.totalAportado)}</strong>
             </div>
             <div className="result-item">
-              <span>Taxa Selic mensal</span>
+              <span>Taxa mensal</span>
               <strong>{(resultado.taxaSelic * 100).toFixed(2)}%</strong>
             </div>
             <div className="result-item">

@@ -34,9 +34,12 @@ comunicação: frontend → backend via Fetch API (JSON) sobre HTTP
 - Listar transações (GET /api/transacoes)
 - Deletar transação (DELETE /api/transacoes/:id)
 - Calcular saldo (GET /api/saldo)
-- Pesquisar por categoria (GET /api/pesquisar?categoria=...)
-- Simular investimento (POST /api/investimento/simular)
+- Pesquisar e filtrar transações na interface por categoria, tipo, período e faixa de valor, com paginação de 10 registros (filtragem no frontend)
+- Pesquisar por categoria via API (GET /api/pesquisar?categoria=...)
+- Simular investimento com aporte inicial, aporte mensal, taxa mensal configurável (padrão 1,4%) e prazo de 1 a 120 meses (POST /api/investimento/simular)
 - Tema claro/escuro com persistência em localStorage
+- Histórico atualizado automaticamente após cadastro, edição e exclusão
+- Barra de navegação com fundo opaco nos temas claro e escuro
 - CSS modular dividido em 6 arquivos + index.css como entry point
 - Eventos de transação no backend (auditoria no console)
 - Interface de edição de transações (frontend: botão lápis → formulário preenchido → PUT API)
@@ -53,7 +56,7 @@ comunicação: frontend → backend via Fetch API (JSON) sobre HTTP
 - Categoria não pode estar vazia (trim.length > 0)
 - Saldo = totalRenda - totalGasto (atualizado automaticamente em cada operação)
 - Ao editar: subtrai o valor antigo do saldo/totais, soma o novo valor
-- Simulação de investimento: taxa Selic fixa 1,4% ao mês, máximo 120 meses
+- Simulação de investimento: taxa mensal configurável, padrão de 1,4%; aportes mensais entram no fim de cada mês e começam a render no mês seguinte; máximo de 120 meses
 - Renderização mensal fixa (não varia com variação do Selic real)
 
 ## Decisões técnicas
@@ -66,11 +69,11 @@ comunicação: frontend → backend via Fetch API (JSON) sobre HTTP
 
 ## Limitações conhecidas
 - Somente um usuário de cada vez (estado compartilhado em memória/no arquivo)
-- Atualização de página necessária após cadastro/exclusão no frontend (exceto edição que recarrega a lista)
+
 - Sem autenticação de usuários — qualquer um pode cadastrar/excluir transações
 - Simulação de investimento usa taxa Selic fixa (1,4% ao mês), não dinâmica
 - Design responsivo básico (media queries em responsive.css para 860px e 640px)
-- Sem API de paginação ou filtro avançado além de categoria
+- Paginação e filtros avançados são aplicados no frontend após carregar todas as transações; a API ainda não oferece paginação no servidor
 - O menu terminal (readline) e a interface React compartilham o mesmo estado (data.json), mas não há sincronização em tempo real entre eles
 
 ## Padrões de desenvolvimento
@@ -85,5 +88,5 @@ comunicação: frontend → backend via Fetch API (JSON) sobre HTTP
 - Formatação de moeda brasileira (vírgula como decimal, ponto como milhar inexistente — usar `toFixed(2)`)
 
 ---
-Arquivo gerado em: 2026-12-20
-Estado: projeto ativo com CSS refatorado e funcionalidade de edição implementada
+Arquivo atualizado em: 2026-12-10
+Estado: projeto ativo com filtros avançados, paginação e atualização automática do histórico

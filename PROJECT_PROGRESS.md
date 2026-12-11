@@ -1,6 +1,6 @@
 # Rumo — Progresso do Projeto
 
-## Última atualização: 2026-12-20
+## Última atualização: 2026-12-10
 
 ### ✅ Concluídas
 
@@ -12,15 +12,15 @@
 - **Contorno consistente**: Botão excluir `.btn-excluir` agora tem o mesmo contorno (`1px solid var(--primary-border)`) que o botão editar, garantindo consistência visual
 - **Build succeed**: `npm run build` com "38 modules transformed" e "tsc compilado sem erros"
 
+- **Atualização automática do histórico**: Após cadastrar, editar ou excluir uma transação, a tela busca novamente a lista na API sem exigir recarga manual.`r`n`r`n- **Busca avançada e paginação**: Tela de transações agora filtra por categoria, tipo, período e faixa de valor, com paginação de 10 registros.`r`n`r`n- **Simulador com aportes e taxa configurável**: Parâmetros de aporte inicial, aporte mensal, taxa mensal (padrão 1,4%) e prazo; aporte mensal aplicado ao fim de cada mês.
+
 ### Em desenvolvimento
 - Nenhuma funcionalidade em desenvolvimento ativo
 
 ### Pendências e melhorias identificadas
 - **Estado isolado**: Somente um usuário de cada vez; estado em `data.json` — não há sincronização multi-usuário
-- **Refetch manual**: Após cadastro/exclusão no frontend, é necessário listar transações novamente (exceto edição que recarrega automaticamente)
 - **Sem autenticação**: Qualquer um pode operar as transações via terminal ou navegador
 - **Design responsivo limitado**: Media queries apenas em 860px e 640px; tabela pode ficar apertada em dispositivos muito estreitos
-- **Sem API de paginação/filtros avançados**: Apenas filtro por categoria livre no endpoint `/api/pesquisar`
 
 ### Próximas tarefas recomendadas (por prioridade)
 1. **Autenticação de usuários** — se o projeto exigir múltiplos usuários com dados isolados
@@ -37,8 +37,9 @@
 - Build: ✅ bem-sucedido (frontend + backend)
 - CSS: ✅ refatorado em 6 módulos + index.css entry point
 - EventEmitter: ✅ implementado com 3 eventos (criada, removida, editada)
-- Edição de transações: ✅ funcional completa no frontend (botão lápis → formulário → PUT API)
+- Busca e paginação: ✅ filtros combináveis por categoria, tipo, período e valor; 10 registros por página`r`n- Atualização do histórico: ✅ lista recarregada automaticamente após cadastro, edição e exclusão`r`n- Edição de transações: ✅ funcional completa no frontend (botão lápis → formulário → PUT API)
 - Persistência: ✅ em arquivo JSON local (data.json)
+- Simulador de investimento: ✅ aporte inicial e mensal, taxa editável e projeção até 120 meses
 - Tema claro/escuro: ✅ funcionando com persistência em localStorage
 
 Próxima revisão do progresso: após conclusão da próxima tarefa prioritária.
