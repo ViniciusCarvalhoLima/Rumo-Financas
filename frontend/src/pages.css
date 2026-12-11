@@ -90,6 +90,7 @@ tbody tr:hover {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--danger);
+  border: 1px solid var(--primary-border);
   transition: var(--transition);
   white-space: nowrap;
 }
@@ -98,6 +99,45 @@ tbody tr:hover {
   background: var(--danger-light);
   color: var(--danger-dark);
   transform: translateY(-1px);
+}
+
+.btn-editar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--primary);
+  border: 1px solid var(--primary-border);
+  background: transparent;
+  transition: var(--transition);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.btn-editar svg {
+  color: var(--primary);
+  stroke: currentColor;
+}
+
+[data-tema="escuro"] .btn-editar svg {
+  color: #ffffff;
+  stroke: currentColor;
+}
+
+.btn-editar:hover {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  transform: translateY(-1px);
+  border-color: var(--primary);
+}
+
+.btn-editar:hover svg {
+  color: #ffffff;
+  stroke: #ffffff;
 }
 
 

@@ -5,6 +5,7 @@ import * as path from "path";
 import {
   cadastrarRenda,
   cadastrarGasto,
+  editarTransacao,
   listarTransacoes,
   pesquisarCategoria,
   deletarTransacao,
@@ -13,6 +14,20 @@ import {
 } from "./services/transacoes";
 import { simularInvestimento } from "./services/investimento";
 import { carregarEstado } from "./services/persistencia";
+import { EVENT_CRIADA, EVENT_REMOVIDA, EVENT_EDITADA, transacaoEvento } from "./services/events";
+
+// Listener de auditoria: loga toda transação criada ou removida
+transacaoEvento.on(EVENT_CRIADA, (t) => {
+  console.log(`[AUDITORIA] Transação criada: id=${t.id} tipo=${t.tipo} categoria=${t.categoria} valor=${t.valor}`);
+});
+
+transacaoEvento.on(EVENT_REMOVIDA, (t) => {
+  console.log(`[AUDITORIA] Transação removida: id=${t.id} tipo=${t.tipo} categoria=${t.categoria} valor=${t.valor}`);
+});
+
+transacaoEvento.on(EVENT_EDITADA, (t) => {
+  console.log(`[AUDITORIA] Transação editada: id=${t.id} tipo=${t.tipo} categoria=${t.categoria} valor=${t.valor}`);
+});
 
 const app = express();
 const PORTA = Number(process.env.PORTA) || 3000;
@@ -73,6 +88,44 @@ app.delete("/api/transacoes/:id", (req, res) => {
     }
     deletarTransacao(id);
     res.json({ mensagem: "Transação removida com sucesso." });
+  } catch (erro) {
+    res.status(400).json({ erro: (erro as Error).message });
+  }
+});
+
+// PUT /api/transacoes/:id — editar transação existente
+// Body: { tipo?: "Renda" | "Gasto", valor?: number, categoria?: string }
+app.put("/api/transacoes/:id", (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id < 1) {
+      return res.status(400).json({ erro: "ID inválido." });
+    }
+
+    const { tipo, valor, categoria } = req.body;
+
+    // Pelo menos um campo deve ser informado
+    if (tipo === undefined && valor === undefined && categoria === undefined) {
+      return res.status(400).json({ erro: "Informe ao menos um campo para atualizar." });
+    }
+
+    if (tipo !== undefined && !["Renda", "Gasto"].includes(tipo)) {
+      return res.status(400).json({ erro: "Tipo deve ser 'Renda' ou 'Gasto'." });
+    }
+
+    if (valor !== undefined) {
+      const valorNumerico = Number(valor);
+      if (!Number.isFinite(valorNumerico) || valorNumerico <= 0) {
+        return res.status(400).json({ erro: "Valor inválido." });
+      }
+    }
+
+    if (categoria !== undefined && (typeof categoria !== "string" || categoria.trim().length === 0)) {
+      return res.status(400).json({ erro: "Categoria inválida." });
+    }
+
+    editarTransacao(id, tipo, valor, categoria);
+    res.json({ mensagem: "Transação atualizada com sucesso." });
   } catch (erro) {
     res.status(400).json({ erro: (erro as Error).message });
   }

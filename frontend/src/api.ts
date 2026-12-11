@@ -50,6 +50,24 @@ export async function deletarTransacao(id: number): Promise<void> {
   await request(`/transacoes/${id}`, { method: "DELETE" });
 }
 
+export async function editarTransacao(
+  id: number,
+  tipo?: "Renda" | "Gasto",
+  valor?: number,
+  categoria?: string
+): Promise<void> {
+  const body: Record<string, unknown> = {};
+  if (tipo !== undefined) body.tipo = tipo;
+  if (valor !== undefined) body.valor = valor;
+  if (categoria !== undefined) body.categoria = categoria;
+
+  await request(`/transacoes/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 export async function calcularSaldo(): Promise<Saldo> {
   return request<Saldo>("/saldo");
 }

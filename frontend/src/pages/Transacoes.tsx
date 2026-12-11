@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   cadastrarTransacao,
   deletarTransacao,
+  editarTransacao,
   listarTransacoes,
 } from "../api";
 import type { Transacao } from "../api";
@@ -11,6 +12,7 @@ import {
   IconAlert,
   IconCalendar,
   IconCheck,
+  IconEditar,
   IconEmpty,
   IconList,
   IconPlus,
@@ -27,6 +29,10 @@ export default function Transacoes() {
   const [filtro, setFiltro] = useState("");
   const [mensagem, setMensagem] = useState<Mensagem | null>(null);
   const [enviando, setEnviando] = useState(false);
+  const [editandoId, setEditandoId] = useState<number | null>(null);
+  const [editTipo, setEditTipo] = useState<"Renda" | "Gasto">("Renda");
+  const [editValor, setEditValor] = useState("");
+  const [editCategoria, setEditCategoria] = useState("");
   const { recarregar } = useSaldo();
 
   useEffect(() => {
@@ -97,6 +103,59 @@ export default function Transacoes() {
         texto: erro instanceof Error ? erro.message : "Erro ao excluir",
         tipo: "erro",
       });
+    }
+  }
+
+  async function iniciarEdicao(t: Transacao) {
+    setEditandoId(t.id);
+    setEditTipo(t.tipo);
+    setEditValor(String(t.valor));
+    setEditCategoria(t.categoria);
+  }
+
+  async function cancelarEdicao() {
+    setEditandoId(null);
+    setEditTipo("Renda");
+    setEditValor("");
+    setEditCategoria("");
+    setMensagem(null);
+  }
+
+  async function salvarEdicao(e: React.FormEvent) {
+    e.preventDefault();
+
+    if (!editValor || Number.isNaN(Number(editValor))) {
+      setMensagem({ texto: "Informe um valor válido.", tipo: "erro" });
+      return;
+    }
+    if (!editCategoria.trim()) {
+      setMensagem({ texto: "Informe a categoria.", tipo: "erro" });
+      return;
+    }
+    if (editandoId === null) return;
+
+    setEnviando(true);
+    try {
+      await editarTransacao(
+        editandoId,
+        editTipo,
+        Number(editValor),
+        editCategoria.trim()
+      );
+      setMensagem({
+        texto: "Transação atualizada com sucesso!",
+        tipo: "sucesso",
+      });
+      setTransacoes(await listarTransacoes());
+      await recarregar();
+      cancelarEdicao();
+    } catch (erro) {
+      setMensagem({
+        texto: erro instanceof Error ? erro.message : "Erro ao editar",
+        tipo: "erro",
+      });
+    } finally {
+      setEnviando(false);
     }
   }
 
@@ -213,6 +272,96 @@ export default function Transacoes() {
           </div>
         </div>
 
+        {editandoId !== null && (
+          <div className="card" style={{ marginTop: "1rem" }}>
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Editar transação #{editandoId}</h2>
+                <p>Altere os dados abaixo e salve as alterações.</p>
+              </div>
+            </div>
+
+            {mensagem && (
+              <div
+                className={`mensagem mensagem-${mensagem.tipo}`}
+                role="status"
+                aria-live="polite"
+              >
+                {mensagem.tipo === "sucesso" ? (
+                  <IconCheck size={17} />
+                ) : (
+                  <IconAlert size={17} />
+                )}
+                <span>{mensagem.texto}</span>
+              </div>
+            )}
+
+            <form onSubmit={salvarEdicao}>
+              <div className="form-grid">
+                <div className="form-group">
+                  <label className="form-label">Tipo</label>
+                  <select
+                    className="form-input"
+                    value={editTipo}
+                    onChange={(e) =>
+                      setEditTipo(e.target.value as "Renda" | "Gasto")
+                    }
+                  >
+                    <option value="Renda">Renda</option>
+                    <option value="Gasto">Gasto</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Valor</label>
+                  <input
+                    className="form-input"
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    value={editValor}
+                    onChange={(e) => setEditValor(e.target.value.replace(",", "."))}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Categoria</label>
+                  <input
+                    className="form-input"
+                    type="text"
+                    placeholder="Ex.: Salário, Mercado"
+                    value={editCategoria}
+                    onChange={(e) => setEditCategoria(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="form-actions" style={{ display: "flex", gap: "0.75rem" }}>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={enviando}
+                >
+                  {enviando ? (
+                    <span className="spinner" />
+                  ) : (
+                    <IconCheck size={16} />
+                  )}
+                  {enviando ? "Salvando..." : "Salvar alterações"}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={cancelarEdicao}
+                  disabled={enviando}
+                >
+                  Cancelar
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {filtradas.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">
@@ -272,14 +421,24 @@ export default function Transacoes() {
                       </span>
                     </td>
                     <td>
-                      <button
-                        onClick={() => excluir(t.id)}
-                        className="btn-excluir"
-                        aria-label={`Excluir transação ${t.id}`}
-                      >
-                        <IconTrash size={14} />
-                        Excluir
-                      </button>
+                      <div style={{ display: "flex", gap: "0.5rem" }}>
+                        <button
+                          onClick={() => iniciarEdicao(t)}
+                          className="btn-editar"
+                          aria-label={`Editar transação ${t.id}`}
+                          title="Editar"
+                        >
+                          <IconEditar size={14} />
+                        </button>
+                        <button
+                          onClick={() => excluir(t.id)}
+                          className="btn-excluir"
+                          aria-label={`Excluir transação ${t.id}`}
+                        >
+                          <IconTrash size={14} />
+                          Excluir
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
