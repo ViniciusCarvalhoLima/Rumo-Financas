@@ -1,33 +1,38 @@
-# Dependências
+# Dependencies
 node_modules/
 
-# Build (frontend + backend) — gerado por `npm run build`
+# Build output
 dist/
+frontend/dist/
+coverage/
+*.tsbuildinfo
 
-# Persistência local gerada em runtime (use data.example.json como referência)
+# Local runtime data
 data.json
 
-# Variáveis de ambiente
+# Environment files (keep examples shareable)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.*.example
 
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
-# Sistema operacional
+# Operating system
 .DS_Store
 Thumbs.db
+Desktop.ini
 
-# Editores
+# Editors
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 *.suo
 *.ntvs*
 *.njsproj
