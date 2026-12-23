@@ -9,6 +9,8 @@ coverage/
 
 # Local runtime data
 data.json
+usuarios.json
+dados-usuarios/
 
 # Environment files (keep examples shareable)
 .env

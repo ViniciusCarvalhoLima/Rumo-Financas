@@ -15,9 +15,23 @@ export interface EstadoApp {
   totalGasto: number;
   transacoes: Transacao[];
   proximoId: number;
+  orcamentos: Orcamento[];
+  recorrencias: Recorrencia[];
 }
 
-export const ARQUIVO_DADOS = path.join(__dirname, "..", "..", "data.json");
+export interface Orcamento { id: string; mes: string; categoria: string; limite: number }
+export interface Recorrencia {
+  id: number;
+  tipo: "Renda" | "Gasto";
+  categoria: string;
+  valor: number;
+  dia: number;
+  ativa: boolean;
+  competenciaInicial: string;
+  ultimaCompetencia: string | null;
+}
+
+export const ARQUIVO_DADOS = process.env.RUMO_DATA_FILE ?? path.join(__dirname, "..", "..", "data.json");
 
 const estadoInicial: EstadoApp = {
   saldo: 0,
@@ -25,9 +39,12 @@ const estadoInicial: EstadoApp = {
   totalGasto: 0,
   transacoes: [],
   proximoId: 1,
+  orcamentos: [],
+  recorrencias: [],
 };
 
 let estado: EstadoApp = { ...estadoInicial };
+let arquivoEstadoAtivo = ARQUIVO_DADOS;
 
 export function carregarEstado(): EstadoApp {
   try {
@@ -40,6 +57,8 @@ export function carregarEstado(): EstadoApp {
         totalGasto: dados.totalGasto ?? 0,
         transacoes: dados.transacoes ?? [],
         proximoId: dados.proximoId ?? 1,
+        orcamentos: dados.orcamentos ?? [],
+        recorrencias: dados.recorrencias ?? [],
       };
       console.log("Dados carregados com sucesso.");
     }
@@ -52,7 +71,7 @@ export function carregarEstado(): EstadoApp {
 
 export function salvarEstado(): void {
   try {
-    fs.writeFileSync(ARQUIVO_DADOS, JSON.stringify(estado, null, 2), "utf-8");
+    fs.writeFileSync(arquivoEstadoAtivo, JSON.stringify(estado, null, 2), "utf-8");
   } catch (erro) {
     console.error("Erro ao salvar dados:", erro);
   }
@@ -62,8 +81,9 @@ export function obterEstado(): EstadoApp {
   return estado;
 }
 
-export function definirEstado(novoEstado: EstadoApp): void {
+export function definirEstado(novoEstado: EstadoApp, arquivo = ARQUIVO_DADOS): void {
   estado = novoEstado;
+  arquivoEstadoAtivo = arquivo;
 }
 
 export function validarValor(valor: number): boolean {

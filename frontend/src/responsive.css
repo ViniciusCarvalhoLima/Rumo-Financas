@@ -10,7 +10,7 @@
   }
 
   .navbar-right {
-    align-items: stretch;
+    align-items: flex-end;
     flex-direction: column-reverse;
     gap: 0.75rem;
   }

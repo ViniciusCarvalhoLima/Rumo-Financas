@@ -68,9 +68,9 @@ comunicação: frontend → backend via Fetch API (JSON) sobre HTTP
 - Interface terminal + interface web (React) atende diferentes casos de uso
 
 ## Limitações conhecidas
-- Somente um usuário de cada vez (estado compartilhado em memória/no arquivo)
-
-- Sem autenticação de usuários — qualquer um pode cadastrar/excluir transações
+- Sessões ficam em memória no servidor e são encerradas quando o processo reinicia
+- A primeira conta web criada recebe cópia do `data.json`; as demais começam vazias
+- O menu terminal continua operando sobre `data.json`, sem autenticação; as contas web usam arquivos separados
 - Simulação de investimento usa taxa Selic fixa (1,4% ao mês), não dinâmica
 - Design responsivo básico (media queries em responsive.css para 860px e 640px)
 - Paginação e filtros avançados são aplicados no frontend após carregar todas as transações; a API ainda não oferece paginação no servidor
@@ -90,3 +90,28 @@ comunicação: frontend → backend via Fetch API (JSON) sobre HTTP
 ---
 Arquivo atualizado em: 2026-12-10
 Estado: projeto ativo com filtros avançados, paginação e atualização automática do histórico
+## Atualização de autenticação — 2026-12-23
+- Cadastro e login com nome, e-mail e senha.
+- Senhas derivadas com `scrypt`; as rotas financeiras exigem token de sessão autenticado.
+- Dados financeiros da interface web isolados em `dados-usuarios/<id>.json`.
+- A primeira conta criada recebe uma cópia do `data.json` preexistente; outras contas começam vazias.
+- Sessões ficam em memória e expiram quando o servidor reinicia.
+- O menu de terminal continua usando o `data.json` compartilhado e não usa autenticação.
+
+## Testes automatizados
+- Execute `npm test` na raiz. O script compila o backend e roda a suíte `tests/financeiro.test.cjs` com o executor nativo `node:test`.
+- Os cenários cobrem cálculos de renda/gasto/edição, rejeição de dados inválidos, cadastro/login, senha incorreta, sessão inválida e isolamento dos dados entre contas.
+- A suíte direciona os arquivos de runtime para uma pasta temporária e remove essa pasta ao terminar; não usa nem altera os dados pessoais do projeto.
+
+## Atualização — planejamento e acompanhamento
+- Orçamentos por categoria e competência mensal são salvos por usuário; os gastos do mês alimentam automaticamente a barra de progresso e o aviso ao atingir 80%/100% do limite.
+- Lançamentos recorrentes podem ser cadastrados para renda ou gasto, com dia do mês. Ao usar a API autenticada, o servidor gera as competências vencidas uma vez cada; meses com poucos dias usam o último dia disponível. Remover a recorrência mantém os movimentos já gerados.
+- Dashboard mostra o resumo mensal selecionável, comparação com o mês anterior e gráfico de rendas/gastos dos últimos seis meses.
+- Histórico oferece busca por categoria, tipo, data, valor e ID, atalho Ctrl/Cmd+K e edição inline.
+- Exportação do histórico em CSV (respeita filtros ativos) e backup JSON completo da conta (inclui transações, orçamentos e recorrências).
+- Testes cobrem orçamento, recorrências e relatórios; executar `npm test`.
+
+## Atualização — mês do lançamento
+- O formulário de nova transação permite selecionar o mês de competência.
+- A transação usa o dia atual dentro do mês escolhido; se esse dia não existir no mês, usa o último dia do mês.
+- Lançamentos recorrentes continuam usando o dia mensal da regra.

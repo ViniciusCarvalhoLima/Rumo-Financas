@@ -13,7 +13,10 @@ import {
   formatarCategoria,
 } from "./services/transacoes";
 import { simularInvestimento } from "./services/investimento";
-import { carregarEstado } from "./services/persistencia";
+import { carregarEstado, obterEstado } from "./services/persistencia";
+import { criarRecorrencia, excluirOrcamento, excluirRecorrencia, listarOrcamentos, listarRecorrencias, processarRecorrenciasHoje, salvarOrcamento } from "./services/planejamento";
+import { resumoMensal } from "./services/relatorios";
+import { ativarDadosUsuario, autenticarUsuario, cadastrarUsuario, encerrarSessao, inicializarUsuarios, usuarioDaSessao } from "./services/usuarios";
 import { EVENT_CRIADA, EVENT_REMOVIDA, EVENT_EDITADA, transacaoEvento } from "./services/events";
 
 // Listener de auditoria: loga toda transação criada ou removida
@@ -31,12 +34,115 @@ transacaoEvento.on(EVENT_EDITADA, (t) => {
 
 const app = express();
 const PORTA = Number(process.env.PORTA) || 3000;
+const mesAtual = () => {
+  const agora = new Date();
+  return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`;
+};
 
 app.use(cors());
 app.use(express.json());
 
 // Inicializa dados ao iniciar o servidor
 carregarEstado();
+inicializarUsuarios();
+
+app.post("/api/auth/register", async (req, res) => {
+  try {
+    const { nome, email, senha } = req.body;
+    if (typeof nome !== "string" || typeof email !== "string" || typeof senha !== "string") {
+      return res.status(400).json({ erro: "Preencha nome, e-mail e senha." });
+    }
+    res.status(201).json(await cadastrarUsuario(nome, email, senha));
+  } catch (erro) {
+    res.status(400).json({ erro: (erro as Error).message });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  try {
+    const { email, senha } = req.body;
+    if (typeof email !== "string" || typeof senha !== "string") {
+      return res.status(400).json({ erro: "Informe e-mail e senha." });
+    }
+    res.json(await autenticarUsuario(email, senha));
+  } catch (erro) {
+    res.status(401).json({ erro: (erro as Error).message });
+  }
+});
+
+app.get("/api/auth/me", (req, res) => {
+  const cabecalho = req.header("authorization");
+  const token = cabecalho?.startsWith("Bearer ") ? cabecalho.slice(7) : undefined;
+  const usuario = usuarioDaSessao(token);
+  if (!usuario) return res.status(401).json({ erro: "Sessão expirada." });
+  res.json(usuario);
+});
+
+app.use("/api", (req, res, next) => {
+  if (req.path.startsWith("/auth/")) return next();
+  const cabecalho = req.header("authorization");
+  const token = cabecalho?.startsWith("Bearer ") ? cabecalho.slice(7) : undefined;
+  const usuario = usuarioDaSessao(token);
+  if (!usuario) return res.status(401).json({ erro: "Faça login para continuar." });
+  ativarDadosUsuario(usuario.id);
+  processarRecorrenciasHoje();
+  res.locals.tokenSessao = token;
+  next();
+});
+
+app.get("/api/relatorios/mensal", (req, res) => {
+  try {
+    const mes = typeof req.query.mes === "string" ? req.query.mes : mesAtual();
+    res.json(resumoMensal(mes));
+  } catch (erro) { res.status(400).json({ erro: (erro as Error).message }); }
+});
+
+app.get("/api/orcamentos", (req, res) => {
+  try {
+    const mes = typeof req.query.mes === "string" ? req.query.mes : mesAtual();
+    res.json(listarOrcamentos(mes));
+  } catch (erro) { res.status(400).json({ erro: (erro as Error).message }); }
+});
+
+app.post("/api/orcamentos", (req, res) => {
+  try {
+    const { mes, categoria, limite } = req.body;
+    res.status(201).json(salvarOrcamento(mes, categoria, Number(limite)));
+  } catch (erro) { res.status(400).json({ erro: (erro as Error).message }); }
+});
+
+app.delete("/api/orcamentos/:id", (req, res) => {
+  try { excluirOrcamento(req.params.id); res.status(204).end(); }
+  catch (erro) { res.status(404).json({ erro: (erro as Error).message }); }
+});
+
+app.get("/api/recorrencias", (_req, res) => res.json(listarRecorrencias()));
+
+app.post("/api/recorrencias", (req, res) => {
+  try {
+    const { tipo, valor, categoria, dia } = req.body;
+    if (tipo !== "Renda" && tipo !== "Gasto") return res.status(400).json({ erro: "Tipo deve ser 'Renda' ou 'Gasto'." });
+    const recorrencia = criarRecorrencia(tipo, Number(valor), categoria, Number(dia));
+    processarRecorrenciasHoje();
+    res.status(201).json(recorrencia);
+  } catch (erro) { res.status(400).json({ erro: (erro as Error).message }); }
+});
+
+app.delete("/api/recorrencias/:id", (req, res) => {
+  try { excluirRecorrencia(Number(req.params.id)); res.status(204).end(); }
+  catch (erro) { res.status(404).json({ erro: (erro as Error).message }); }
+});
+
+app.get("/api/backup", (_req, res) => {
+  res.setHeader("Content-Disposition", `attachment; filename=rumo-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  res.json({ versao: 1, exportadoEm: new Date().toISOString(), dados: obterEstado() });
+});
+
+app.post("/api/auth/logout", (req, res) => {
+  const cabecalho = req.header("authorization");
+  encerrarSessao(cabecalho?.startsWith("Bearer ") ? cabecalho.slice(7) : undefined);
+  res.status(204).end();
+});
 
 // GET /api/transacoes — listar todas
 app.get("/api/transacoes", (_req, res) => {
@@ -52,7 +158,7 @@ app.get("/api/transacoes", (_req, res) => {
 // Body: { tipo: "Renda" | "Gasto", valor: number, categoria: string }
 app.post("/api/transacoes", (req, res) => {
   try {
-    const { tipo, valor, categoria } = req.body;
+    const { tipo, valor, categoria, data } = req.body;
 
     if (!tipo || !["Renda", "Gasto"].includes(tipo)) {
       return res.status(400).json({ erro: "Tipo deve ser 'Renda' ou 'Gasto'." });
@@ -67,10 +173,14 @@ app.post("/api/transacoes", (req, res) => {
       return res.status(400).json({ erro: "Categoria inválida." });
     }
 
+    if (data !== undefined && (typeof data !== "string" || !/^\d{2}\/\d{2}\/\d{4}$/.test(data))) {
+      return res.status(400).json({ erro: "Data invÃ¡lida." });
+    }
+
     if (tipo === "Renda") {
-      cadastrarRenda(valorNumerico, categoria);
+      cadastrarRenda(valorNumerico, categoria, data);
     } else {
-      cadastrarGasto(valorNumerico, categoria);
+      cadastrarGasto(valorNumerico, categoria, data);
     }
 
     res.status(201).json({ mensagem: `${tipo} cadastrada com sucesso.` });

@@ -34,7 +34,7 @@ export function gerarId(estado: EstadoApp): number {
   return id;
 }
 
-export function cadastrarRenda(valor: number, categoria: string): void {
+export function cadastrarRenda(valor: number, categoria: string, data = obterDataAtual()): void {
   if (!validarValor(valor)) {
     throw new Error("Valor inválido! Informe um número maior que zero.");
   }
@@ -52,14 +52,14 @@ export function cadastrarRenda(valor: number, categoria: string): void {
     tipo: "Renda",
     categoria,
     valor,
-    data: obterDataAtual(),
+    data,
   };
   estado.transacoes.push(transacao);
   salvarEstado();
   transacaoEvento.emit(EVENT_CRIADA, transacao);
 }
 
-export function cadastrarGasto(valor: number, categoria: string): void {
+export function cadastrarGasto(valor: number, categoria: string, data = obterDataAtual()): void {
   if (!validarValor(valor)) {
     throw new Error("Valor inválido! Informe um número maior que zero.");
   }
@@ -77,7 +77,7 @@ export function cadastrarGasto(valor: number, categoria: string): void {
     tipo: "Gasto",
     categoria,
     valor,
-    data: obterDataAtual(),
+    data,
   };
   estado.transacoes.push(transacao);
   salvarEstado();

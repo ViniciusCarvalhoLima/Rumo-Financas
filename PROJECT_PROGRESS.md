@@ -18,8 +18,8 @@
 - Nenhuma funcionalidade em desenvolvimento ativo
 
 ### Pendências e melhorias identificadas
-- **Estado isolado**: Somente um usuário de cada vez; estado em `data.json` — não há sincronização multi-usuário
-- **Sem autenticação**: Qualquer um pode operar as transações via terminal ou navegador
+- **Sessões**: são mantidas em memória e exigem novo login após reiniciar o servidor
+- **Terminal**: segue usando `data.json` compartilhado, sem autenticação e sem acesso aos arquivos de contas web
 - **Design responsivo limitado**: Media queries apenas em 860px e 640px; tabela pode ficar apertada em dispositivos muito estreitos
 
 ### Próximas tarefas recomendadas (por prioridade)
@@ -43,3 +43,30 @@
 - Tema claro/escuro: ✅ funcionando com persistência em localStorage
 
 Próxima revisão do progresso: após conclusão da próxima tarefa prioritária.
+## Atualização — autenticação e contas individuais (2026-12-23)
+- **Tela de acesso**: tela responsiva de login e cadastro, com validação de campos e mensagens de erro.
+- **Autenticação**: adicionadas `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` e `POST /api/auth/logout`; senhas derivadas com `scrypt`.
+- **Isolamento financeiro**: cada conta web grava em `dados-usuarios/<id>.json`; rotas financeiras exigem uma sessão autenticada.
+- **Migração inicial**: a primeira conta recebe uma cópia dos dados de `data.json`; contas seguintes começam vazias.
+- **Sessões**: mantidas em memória no processo do servidor; reiniciar o servidor exige novo login.
+- **Build**: `npm run build` concluído com sucesso para frontend e backend.
+
+## Atualização — testes automatizados e proteção de arquivos locais
+- Adicionada suíte `tests/financeiro.test.cjs` com 5 cenários de regras financeiras, autenticação e isolamento entre usuários.
+- `npm test` compila o backend antes de rodar os testes com `node:test`.
+- Os testes usam arquivos em diretório temporário e limpam tudo ao final; nenhum dado local real é usado.
+- `.gitignore` agora ignora `usuarios.json` e `dados-usuarios/`, além do já ignorado `data.json`, builds, dependências e arquivos `.env`.
+- Validação executada: `npm test` — 5 testes passaram, 0 falharam.
+
+## Atualização — cinco funcionalidades de uso diário (2026-12-23)
+- **Orçamentos mensais**: novo item Orçamentos permite definir/atualizar limite por categoria e mês, acompanhar gasto restante e avisos visuais ao chegar a 80% ou ultrapassar o limite.
+- **Lançamentos recorrentes**: formulário de transação pode criar renda/gasto mensal no dia selecionado; vencimentos são lançados uma vez, com ajuste para meses curtos. Lista permite remover recorrências sem apagar lançamentos antigos.
+- **Resumo mensal**: Dashboard inclui seletor de competência, totais do mês, comparação com o anterior e gráfico dos últimos seis meses.
+- **Busca/edição rápida**: Ctrl/Cmd+K foca busca global por categoria, tipo, data, valor ou ID; edição segue inline no histórico.
+- **Exportação e backup**: histórico filtrado pode ser baixado em CSV; backup JSON inclui todos os dados financeiros da conta, inclusive configurações.
+- **Validação**: `npm test` passou com 8 testes; `npm run build:frontend` compilou com sucesso.
+
+## Atualização — competência da transação (2026-12-23)
+- Adicionado seletor de mês no formulário de criação de transação.
+- O lançamento mantém o dia atual e limita para o último dia quando o mês escolhido é mais curto.
+- Build frontend e 8 testes backend passaram após a mudança.

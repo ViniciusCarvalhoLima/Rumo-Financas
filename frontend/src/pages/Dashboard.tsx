@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { calcularSaldo, listarTransacoes } from "../api";
-import type { Saldo, Transacao } from "../api";
+import { calcularSaldo, listarTransacoes, obterResumoMensal } from "../api";
+import type { ResumoMensal, Saldo, Transacao } from "../api";
 import { formatarMoeda, formatarData } from "../components/format";
 import {
   IconArrowDown,
@@ -56,15 +56,19 @@ export default function Dashboard() {
   const [saldo, setSaldo] = useState<Saldo>(SALDO_VAZIO);
   const [transacoes, setTransacoes] = useState<Transacao[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const agora = new Date();
+  const [mes, setMes] = useState(`${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`);
+  const [resumo, setResumo] = useState<ResumoMensal | null>(null);
 
   useEffect(() => {
-    Promise.all([calcularSaldo(), listarTransacoes()])
-      .then(([dadosSaldo, dadosTransacoes]) => {
+    Promise.all([calcularSaldo(), listarTransacoes(), obterResumoMensal(mes)])
+      .then(([dadosSaldo, dadosTransacoes, dadosResumo]) => {
         setSaldo(dadosSaldo);
         setTransacoes(dadosTransacoes);
+        setResumo(dadosResumo);
       })
       .finally(() => setCarregando(false));
-  }, []);
+  }, [mes]);
 
   if (carregando) {
     return (
@@ -150,6 +154,26 @@ export default function Dashboard() {
           meta={<span>{taxaPoupanca.toFixed(1)}% da renda preservada</span>}
         />
       </section>
+
+      {resumo && <section className="card monthly-card">
+        <div className="card-header"><div><h2 className="card-title">Resumo mensal</h2><p>Compare sua renda e seus gastos com o mês anterior.</p></div><label className="filtro-campo">Mês<input className="form-input" type="month" value={mes} onChange={(e) => setMes(e.target.value)} /></label></div>
+        <div className="monthly-summary">
+          <div><span>Rendas</span><strong className="valor-renda">{formatarMoeda(resumo.selecionado.totalRenda)}</strong><small>Anterior: {formatarMoeda(resumo.anterior.totalRenda)}</small></div>
+          <div><span>Gastos</span><strong className="valor-gasto">{formatarMoeda(resumo.selecionado.totalGasto)}</strong><small>Anterior: {formatarMoeda(resumo.anterior.totalGasto)}</small></div>
+          <div><span>Saldo do mês</span><strong>{formatarMoeda(resumo.selecionado.saldo)}</strong><small>Anterior: {formatarMoeda(resumo.anterior.saldo)}</small></div>
+        </div>
+        <div className="monthly-chart" aria-label="Rendas e gastos dos últimos seis meses">
+          {resumo.historia.map((item) => {
+            const maximo = Math.max(1, ...resumo.historia.flatMap((registro) => [registro.totalRenda, registro.totalGasto]));
+            const label = new Date(`${item.mes}-01T12:00:00`).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "");
+            return <div className="monthly-chart-column" key={item.mes} title={`${label}: renda ${formatarMoeda(item.totalRenda)}, gasto ${formatarMoeda(item.totalGasto)}`}>
+              <div className="monthly-bars"><span className="monthly-bar renda" style={{ height: `${Math.max(item.totalRenda ? 4 : 0, item.totalRenda / maximo * 100)}%` }} /><span className="monthly-bar gasto" style={{ height: `${Math.max(item.totalGasto ? 4 : 0, item.totalGasto / maximo * 100)}%` }} /></div>
+              <small>{label}</small>
+            </div>;
+          })}
+        </div>
+        <div className="monthly-legend"><span><i className="legend-dot sobra" />Renda</span><span><i className="legend-dot gasto" />Gastos</span></div>
+      </section>}
 
       <section className="card">
         <div className="card-header">

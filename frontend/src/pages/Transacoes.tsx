@@ -1,11 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   cadastrarTransacao,
   deletarTransacao,
   editarTransacao,
   listarTransacoes,
+  criarRecorrencia,
+  deletarRecorrencia,
+  listarRecorrencias,
+  obterBackup,
 } from "../api";
-import type { Transacao } from "../api";
+import type { Recorrencia, Transacao } from "../api";
 import { formatarMoeda, formatarData } from "../components/format";
 import { useSaldo } from "../hooks/useSaldo";
 import {
@@ -26,6 +30,14 @@ export default function Transacoes() {
   const [tipo, setTipo] = useState<"Renda" | "Gasto">("Renda");
   const [valor, setValor] = useState("");
   const [categoria, setCategoria] = useState("");
+  const [mesTransacao, setMesTransacao] = useState(() => {
+    const agora = new Date();
+    return `${agora.getFullYear()}-${String(agora.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [repetir, setRepetir] = useState(false);
+  const [diaRecorrencia, setDiaRecorrencia] = useState(String(new Date().getDate()));
+  const [recorrencias, setRecorrencias] = useState<Recorrencia[]>([]);
+  const campoBusca = useRef<HTMLInputElement>(null);
   const [filtro, setFiltro] = useState("");
   const [filtroTipo, setFiltroTipo] = useState<"Todos" | "Renda" | "Gasto">("Todos");
   const [dataInicial, setDataInicial] = useState("");
@@ -46,15 +58,26 @@ export default function Transacoes() {
     setTransacoes(await listarTransacoes());
   }
 
+  async function atualizarRecorrencias() { setRecorrencias(await listarRecorrencias()); }
+
   useEffect(() => {
-    atualizarTransacoes();
+    Promise.all([atualizarTransacoes(), atualizarRecorrencias()]);
+  }, []);
+
+  useEffect(() => {
+    const atalhos = (evento: KeyboardEvent) => {
+      if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === "k") { evento.preventDefault(); campoBusca.current?.focus(); }
+      if (evento.key === "Escape" && document.activeElement === campoBusca.current) { setFiltro(""); campoBusca.current?.blur(); }
+    };
+    window.addEventListener("keydown", atalhos);
+    return () => window.removeEventListener("keydown", atalhos);
   }, []);
 
   const filtradas = useMemo(() => {
     const termo = filtro.trim().toLowerCase();
     return transacoes.filter(
       (t) =>
-        (!termo || t.categoria.toLowerCase().includes(termo) || t.tipo.toLowerCase().includes(termo)) &&
+        (!termo || [t.categoria, t.tipo, t.data, String(t.valor), String(t.id)].some((campo) => campo.toLowerCase().includes(termo))) &&
         (filtroTipo === "Todos" || t.tipo === filtroTipo) &&
         (!dataInicial || t.data.split("/").reverse().join("-") >= dataInicial) &&
         (!dataFinal || t.data.split("/").reverse().join("-") <= dataFinal) &&
@@ -94,14 +117,22 @@ export default function Transacoes() {
 
     setEnviando(true);
     try {
-      await cadastrarTransacao(tipo, Number(valor), categoria.trim());
+      if (repetir) await criarRecorrencia(tipo, Number(valor), categoria.trim(), Number(diaRecorrencia));
+      else {
+        const [ano, mes] = mesTransacao.split("-").map(Number);
+        const dia = Math.min(new Date().getDate(), new Date(ano, mes, 0).getDate());
+        const data = `${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}/${ano}`;
+        await cadastrarTransacao(tipo, Number(valor), categoria.trim(), data);
+      }
       setMensagem({
-        texto: `${tipo} cadastrada com sucesso!`,
+        texto: repetir ? "Lançamento recorrente configurado." : `${tipo} cadastrada com sucesso!`,
         tipo: "sucesso",
       });
       setValor("");
       setCategoria("");
+      setRepetir(false);
       await atualizarTransacoes();
+      await atualizarRecorrencias();
       await recarregar();
     } catch (erro) {
       setMensagem({
@@ -111,6 +142,29 @@ export default function Transacoes() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  async function excluirRecorrente(id: number) {
+    if (!confirm("Remover este lançamento recorrente? Os lançamentos já criados serão mantidos.")) return;
+    try { await deletarRecorrencia(id); await atualizarRecorrencias(); setMensagem({ texto: "Recorrência removida.", tipo: "sucesso" }); }
+    catch (e) { setMensagem({ texto: e instanceof Error ? e.message : "Não foi possível remover a recorrência.", tipo: "erro" }); }
+  }
+
+  function baixarArquivo(nome: string, conteudo: string, tipoArquivo: string) {
+    const url = URL.createObjectURL(new Blob([conteudo], { type: tipoArquivo }));
+    const link = document.createElement("a"); link.href = url; link.download = nome; link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function exportarJson() {
+    try { const backup = await obterBackup(); baixarArquivo(`rumo-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup, null, 2), "application/json"); }
+    catch (e) { setMensagem({ texto: e instanceof Error ? e.message : "Falha ao exportar backup.", tipo: "erro" }); }
+  }
+
+  function exportarCsv() {
+    const escapar = (valorCsv: string | number) => `"${String(valorCsv).replaceAll('"', '""')}"`;
+    const linhas = [["ID", "Tipo", "Categoria", "Valor", "Data"], ...filtradas.map((t) => [t.id, t.tipo, t.categoria, t.valor.toFixed(2), t.data])];
+    baixarArquivo(`rumo-transacoes-${new Date().toISOString().slice(0, 10)}.csv`, `\uFEFF${linhas.map((linha) => linha.map(escapar).join(";")).join("\r\n")}`, "text/csv;charset=utf-8");
   }
 
   async function excluir(id: number) {
@@ -261,8 +315,16 @@ export default function Transacoes() {
                 onChange={(e) => setCategoria(e.target.value)}
               />
             </div>
+            {!repetir && <div className="form-group">
+              <label className="form-label" htmlFor="campo-mes-transacao">Mês da transação</label>
+              <input id="campo-mes-transacao" className="form-input" type="month" value={mesTransacao} onChange={(e) => setMesTransacao(e.target.value)} required />
+            </div>}
           </div>
 
+          <div className="recorrencia-opcoes">
+            <label className="recorrencia-toggle"><input type="checkbox" checked={repetir} onChange={(e) => setRepetir(e.target.checked)} /><span>Repetir mensalmente</span></label>
+            {repetir && <label className="filtro-campo">Todo dia<input className="form-input" type="number" min="1" max="31" value={diaRecorrencia} onChange={(e) => setDiaRecorrencia(e.target.value)} /></label>}
+          </div>
           <div className="form-actions">
             <button type="submit" className="btn btn-primary" disabled={enviando}>
               {enviando ? <span className="spinner" /> : <IconPlus size={16} />}
@@ -270,6 +332,10 @@ export default function Transacoes() {
             </button>
           </div>
         </form>
+        {recorrencias.length > 0 && <div className="recorrencias-ativas">
+          <h3>Lançamentos recorrentes</h3>
+          {recorrencias.map((item) => <div className="recorrencia-linha" key={item.id}><span className={`recorrencia-ponto ${item.tipo === "Renda" ? "renda" : "gasto"}`} /><div><strong>{item.categoria}</strong><small>{item.tipo} · todo dia {item.dia}</small></div><strong>{formatarMoeda(item.valor)}</strong><button type="button" className="btn-excluir" aria-label={`Remover recorrência ${item.categoria}`} onClick={() => excluirRecorrente(item.id)}><IconTrash size={15} /></button></div>)}
+        </div>}
       </section>
 
       <section className="card">
@@ -282,11 +348,14 @@ export default function Transacoes() {
               {filtro.trim() && " (filtrado)"}
             </p>
           </div>
+          <div className="history-controls">
+          <div className="history-actions"><button type="button" className="btn btn-ghost" onClick={exportarCsv}>Baixar CSV</button><button type="button" className="btn btn-ghost" onClick={exportarJson}>Backup JSON</button></div>
           <div className="filtros-transacoes">
-            <label className="filtro-campo">Categoria<input
+            <label className="filtro-campo">Buscar<input
               className="form-input"
               type="search"
-              placeholder="Buscar categoria..."
+              ref={campoBusca}
+              placeholder="Categoria, valor, data ou ID · Ctrl+K"
               value={filtro}
               onChange={(e) => setFiltro(e.target.value)}
               aria-label="Buscar por categoria"
@@ -300,6 +369,7 @@ export default function Transacoes() {
             <label className="filtro-campo">Até<input className="form-input" type="date" value={dataFinal} onChange={(e) => setDataFinal(e.target.value)} /></label>
             <label className="filtro-campo">Valor mínimo<input className="form-input" type="number" inputMode="decimal" min="0" step="0.01" value={valorMinimo} onChange={(e) => setValorMinimo(e.target.value)} placeholder="0,00" /></label>
             <label className="filtro-campo">Valor máximo<input className="form-input" type="number" inputMode="decimal" min="0" step="0.01" value={valorMaximo} onChange={(e) => setValorMaximo(e.target.value)} placeholder="0,00" /></label>
+          </div>
           </div>
         </div>
 

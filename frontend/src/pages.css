@@ -48,6 +48,56 @@
   font-size: 0.85rem;
 }
 
+.monthly-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.monthly-summary > div { display: flex; flex-direction: column; gap: .2rem; padding: .9rem 1rem; border: 1px solid var(--border); background: var(--bg); border-radius: var(--radius); }
+.monthly-summary span { color: var(--text-muted); font-size: .73rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.monthly-summary strong { font-size: 1.12rem; font-variant-numeric: tabular-nums; }
+.monthly-summary small { color: var(--text-muted); font-size: .73rem; }
+.monthly-chart { display: flex; align-items: stretch; justify-content: space-around; gap: 1.2rem; height: 170px; margin-top: 1.5rem; padding: .5rem 1rem 0; border-bottom: 1px solid var(--border); }
+.monthly-chart-column { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: center; justify-content: flex-end; gap: .5rem; color: var(--text-muted); font-size: .75rem; }
+.monthly-bars { display: flex; align-items: flex-end; justify-content: center; gap: 5px; width: 100%; height: 135px; }
+.monthly-bar { width: min(22px, 38%); min-height: 0; border-radius: 5px 5px 0 0; transition: height var(--transition); }
+.monthly-bar.renda { background: var(--success); }
+.monthly-bar.gasto { background: var(--danger); }
+.monthly-legend { display: flex; justify-content: center; gap: 1.3rem; margin-top: .75rem; color: var(--text-secondary); font-size: .75rem; }
+.monthly-legend span { display: flex; align-items: center; gap: .4rem; }
+.budget-form { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(150px, .8fr) auto; align-items: end; gap: .85rem; }
+.budget-list { margin-top: 1.4rem; }
+.budget-item { padding: 1.1rem 0; border-top: 1px solid var(--border); }
+.budget-item-top, .budget-item-bottom { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
+.budget-item-top h3 { font-size: .95rem; text-transform: capitalize; }
+.budget-item-top p, .budget-item-bottom { color: var(--text-secondary); font-size: .78rem; }
+.budget-track { height: 9px; margin: .8rem 0 .45rem; overflow: hidden; border-radius: 99px; background: var(--nav-pill); }
+.budget-track span { display: block; height: 100%; border-radius: inherit; background: var(--success); transition: width var(--transition); }
+.budget-track.alerta span { background: #f59e0b; }
+.budget-track.excedido span { background: var(--danger); }
+.budget-item-bottom strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.history-controls { display: flex; flex-direction: column; gap: .7rem; width: min(100%, 760px); }
+.history-actions { display: flex; justify-content: flex-end; gap: .55rem; }
+.history-actions .btn { padding: .48rem .8rem; font-size: .78rem; }
+.recorrencia-opcoes { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; }
+.recorrencia-toggle { display: inline-flex; align-items: center; gap: .55rem; color: var(--text-secondary); font-size: .85rem; font-weight: 600; }
+.recorrencia-toggle input { width: 17px; height: 17px; accent-color: var(--primary); }
+.recorrencias-ativas { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.recorrencias-ativas h3 { margin-bottom: .55rem; font-size: .85rem; }
+.recorrencia-linha { display: flex; align-items: center; gap: .65rem; padding: .55rem 0; border-top: 1px solid var(--border); }
+.recorrencia-linha > div { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.recorrencia-linha > div strong { overflow: hidden; text-overflow: ellipsis; text-transform: capitalize; white-space: nowrap; font-size: .84rem; }
+.recorrencia-linha small { color: var(--text-muted); font-size: .72rem; }
+.recorrencia-linha > strong { font-size: .82rem; font-variant-numeric: tabular-nums; }
+.recorrencia-ponto { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; }
+.recorrencia-ponto.renda { background: var(--success); }
+.recorrencia-ponto.gasto { background: var(--danger); }
+
+@media (max-width: 640px) {
+  .monthly-summary { grid-template-columns: 1fr; }
+  .monthly-summary > div { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  .monthly-summary small { grid-column: 1 / -1; }
+  .budget-form { grid-template-columns: 1fr; }
+  .history-actions { justify-content: flex-start; }
+  .history-actions .btn { flex: 1; }
+}
+
 table {
   width: 100%;
   border-collapse: separate;
